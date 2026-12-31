@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#ea580c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Happi POS">
+  <title>Happi Family Dhaba — Phone POS</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./styles.css?v=1">
+</head>
+<body>
+  <div id="app-shell" class="app-shell no-print">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-badge" aria-hidden="true">POS</div>
+        <div class="topbar-titles">
+          <div id="hdr-restaurant-name" class="brand-title">Happi Family Dhaba</div>
+          <div class="brand-sub">
+            <span class="offline-dot"></span>
+            <span id="hdr-status-text">Offline Phone POS</span>
+          </div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button type="button" id="top-printer-pill" class="topbar-pill" title="Printer settings">Print: Phone</button>
+      </div>
+    </header>
+
+    <!-- Main Views -->
+    <main class="main-area">
+      <!-- ============ VIEW 1: TABLES (DINE-IN) ============ -->
+      <section id="view-tables" class="view active" aria-label="Dine-in tables">
+        <div class="status-pills" id="table-status-pills">
+          <button type="button" class="stat-pill avail" data-status-filter="available">
+            <i class="dot"></i>Free <b id="stat-avail">0</b>
+          </button>
+          <button type="button" class="stat-pill running" data-status-filter="running">
+            <i class="dot"></i>Running <b id="stat-running">0</b>
+          </button>
+          <button type="button" class="stat-pill billed" data-status-filter="billed">
+            <i class="dot"></i>Billed <b id="stat-billed">0</b>
+          </button>
+        </div>
+
+        <div class="chip-row" id="section-chips" role="tablist" aria-label="Table sections"></div>
+        <div id="tables-grid" class="tables-grid"></div>
+        <div id="tables-empty" class="empty-state hidden">
+          <p>No tables match this filter.</p>
+          <button type="button" id="tables-reset-filter" class="btn btn-outline btn-sm">Show All Tables</button>
+        </div>
+      </section>
+
+      <!-- ============ VIEW 2: PARCELS ============ -->
+      <section id="view-parcels" class="view" aria-label="Running parcels">
+        <div class="section-head">
+          <div>
+            <h2>Running Parcels</h2>
+            <p class="muted">Takeaway orders with KOT &amp; parcel charges.</p>
+          </div>
+          <button type="button" id="new-parcel-btn" class="btn btn-primary btn-sm">+ New Parcel</button>
+        </div>
+
+        <div id="parcels-list" class="parcels-list"></div>
+        <div id="parcels-empty" class="empty-state hidden">
+          <p>No running parcel orders right now.</p>
+          <button type="button" id="empty-new-parcel-btn" class="btn btn-primary">+ Create First Parcel</button>
+        </div>
+      </section>
+
+      <!-- ============ VIEW 3: QUICK BILLING ============ -->
+      <section id="view-quickbill" class="view" aria-label="Quick billing">
+        <div class="qb-header-card">
+          <div class="seg-row" id="qb-order-type-row">
+            <button type="button" class="seg-btn active" data-otype="Parcel">Parcel</button>
+            <button type="button" class="seg-btn" data-otype="Dine-In">Dine-In</button>
+            <button type="button" class="seg-btn" data-otype="Delivery">Delivery</button>
+          </div>
+          <div class="qb-meta-row">
+            <span class="small-note">Menu Rate:</span>
+            <select id="qb-profile-select" class="qb-profile-select" aria-label="Menu pricing profile"></select>
+            <button type="button" id="qb-clear-btn" class="btn btn-outline btn-xs">Clear Cart</button>
+          </div>
+        </div>
+
+        <div class="search-row">
+          <div class="search-wrap">
+            <input id="qb-search" type="search" placeholder="Search items..." autocomplete="off">
+            <button type="button" id="qb-search-clear" class="search-clear hidden" aria-label="Clear search">&times;</button>
+          </div>
+          <button type="button" id="qb-custom-item-btn" class="btn btn-soft btn-sm">+ Custom</button>
+        </div>
+
+        <div id="qb-pack-bar" class="quick-pack-bar">
+          <button type="button" class="pack-chip" data-qb-pack="pkg_small_parcel">
+            <span>+ Small Parcel</span><small>₹8 &bull; 0% GST</small>
+          </button>
+          <button type="button" class="pack-chip" data-qb-pack="pkg_big_parcel">
+            <span>+ Big Parcel</span><small>₹15 &bull; 0% GST</small>
+          </button>
+        </div>
+
+        <div class="chip-row" id="qb-category-chips"></div>
+        <div id="qb-menu-list" class="menu-list" style="padding-bottom: 84px;"></div>
+
+        <div id="qb-dock" class="qb-dock hidden">
+          <div class="cart-dock-info" id="qb-review-btn" role="button" tabindex="0">
+            <div class="cart-count-line"><strong id="qb-count">0 items</strong> &bull; <span id="qb-total">₹0.00</span></div>
+            <div class="cart-tap-hint">Tap to review, discount &amp; GST</div>
+          </div>
+          <div class="cart-dock-btns">
+            <button type="button" id="qb-kot-btn" class="btn btn-dark btn-sm">KOT</button>
+            <button type="button" id="qb-pay-btn" class="btn btn-success btn-sm">Pay &amp; Print</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ VIEW 4: TODAY & SETUP ============ -->
+      <section id="view-today" class="view" aria-label="Today summary and settings">
+        <div class="summary-grid">
+          <div class="summary-card highlight">
+            <div class="summary-label">Today's Sales</div>
+            <div id="sum-sales" class="summary-val">₹0</div>
+          </div>
+          <div class="summary-card">
+            <div class="summary-label">Settled Bills</div>
+            <div id="sum-bills" class="summary-val">0</div>
+          </div>
+        </div>
+
+        <div class="pay-strip">
+          <div class="pay-mini"><span>Cash</span><strong id="sum-cash">₹0</strong></div>
+          <div class="pay-mini"><span>UPI</span><strong id="sum-upi">₹0</strong></div>
+          <div class="pay-mini"><span>Card</span><strong id="sum-card">₹0</strong></div>
+        </div>
+
+        <div class="info-card">
+          <h3>
+            <span>Today's Bills</span>
+            <span id="today-date-badge" class="small-note"></span>
+          </h3>
+          <div id="today-bills-list" class="bills-list"></div>
+          <div id="today-bills-empty" class="muted" style="text-align:center; padding: 10px 0;">
+            No settled bills yet today.
+          </div>
+        </div>
+
+        <div class="info-card">
+          <h3>Thermal Printer Setup</h3>
+          <div class="field-row-2">
+            <div class="field" style="margin-bottom:8px;">
+              <label for="set-paper-width">Paper Width</label>
+              <select id="set-paper-width">
+                <option value="58mm">58mm (2 inch)</option>
+                <option value="80mm">80mm (3 inch)</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:8px;">
+              <label for="set-print-mode">Default Print Mode</label>
+              <select id="set-print-mode">
+                <option value="browser">Phone Print / PDF</option>
+                <option value="rawbt">RawBT (Android BT)</option>
+                <option value="ble">Direct BLE Printer</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="kv-row">
+            <span>BLE Printer</span>
+            <strong id="ble-status-label">Not Connected</strong>
+          </div>
+          <div class="btn-grid-2" style="margin-top:8px;">
+            <button type="button" id="ble-connect-btn" class="btn btn-outline btn-sm">Connect BLE</button>
+            <button type="button" id="ble-test-btn" class="btn btn-dark btn-sm">Test Print</button>
+          </div>
+          <label class="toggle-row" style="margin-top:6px;">
+            <div>
+              <strong>Auto-open receipt preview</strong>
+              <small>Show printable slip immediately after KOT or Bill.</small>
+            </div>
+            <input type="checkbox" id="set-auto-preview" checked>
+          </label>
+        </div>
+
+        <div class="info-card">
+          <h3>
+            <span>Restaurant &amp; Tax Info</span>
+            <button type="button" id="edit-profile-btn" class="btn btn-outline btn-xs">Edit</button>
+          </h3>
+          <div class="kv-row"><span>Restaurant</span><strong id="prof-name">—</strong></div>
+          <div class="kv-row"><span>GST / Tax Rate</span><strong id="prof-tax">—</strong></div>
+          <div class="kv-row"><span>Cashier</span><strong id="prof-cashier">—</strong></div>
+          <div class="kv-row"><span>Next Bill / Token / KOT</span><strong id="prof-counters">—</strong></div>
+        </div>
+
+        <div class="info-card">
+          <h3>Offline Phone Data &amp; Install</h3>
+          <div class="kv-row"><span>Storage Engine</span><strong id="storage-engine-label">IndexedDB</strong></div>
+          <div class="kv-row"><span>Offline Status</span><strong id="pwa-status-label">100% On-Device</strong></div>
+          <button type="button" id="install-pwa-btn" class="btn btn-primary btn-block hidden" style="margin:8px 0;">
+            Install App to Home Screen
+          </button>
+          <p class="small-note" id="install-hint-text" style="margin:6px 0 10px;">
+            Android Chrome: tap <strong>&#8942;</strong> &rarr; <strong>Add to Home screen</strong>.<br>
+            iPhone Safari: tap <strong>Share</strong> &rarr; <strong>Add to Home Screen</strong>.
+          </p>
+          <div class="btn-grid-2">
+            <button type="button" id="export-backup-btn" class="btn btn-outline btn-sm">Export Backup</button>
+            <button type="button" id="import-backup-btn" class="btn btn-outline btn-sm">Restore Backup</button>
+          </div>
+          <input type="file" id="import-backup-file" accept=".json,application/json" class="hidden">
+          <div class="btn-grid-2" style="margin-top:8px;">
+            <button type="button" id="reset-counters-btn" class="btn btn-outline btn-xs">Reset Daily #</button>
+            <button type="button" id="factory-reset-btn" class="btn btn-danger-outline btn-xs">Reset All Data</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Thumb Navigation -->
+    <nav class="bottom-nav" aria-label="Main navigation">
+      <button type="button" class="nav-btn active" data-view="tables">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>Tables</span>
+        <b class="nav-badge hidden" id="nav-tables-badge">0</b>
+      </button>
+      <button type="button" class="nav-btn" data-view="parcels">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        <span>Parcels</span>
+        <b class="nav-badge hidden" id="nav-parcels-badge">0</b>
+      </button>
+      <button type="button" class="nav-btn" data-view="quickbill">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <span>Quick Bill</span>
+        <b class="nav-badge hidden" id="nav-qb-badge">0</b>
+      </button>
+      <button type="button" class="nav-btn" data-view="today">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+        <span>Today</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ================= FULL-SCREEN ORDER SHEET (TABLES & PARCELS) ================= -->
+  <div id="order-sheet" class="sheet hidden no-print" role="dialog" aria-modal="true">
+    <header class="sheet-header">
+      <button type="button" id="order-back-btn" class="icon-btn" aria-label="Back">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <div class="sheet-titles">
+        <div id="order-title" class="sheet-title">Table G1</div>
+        <div id="order-subtitle" class="sheet-sub">Available</div>
+      </div>
+      <button type="button" id="order-more-btn" class="icon-btn" title="More actions" aria-label="More actions">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+      </button>
+    </header>
+
+    <div class="order-toolbar">
+      <div class="search-row">
+        <div class="search-wrap">
+          <input id="menu-search" type="search" placeholder="Search menu items..." autocomplete="off">
+          <button type="button" id="menu-search-clear" class="search-clear hidden" aria-label="Clear search">&times;</button>
+        </div>
+        <button type="button" id="sheet-custom-item-btn" class="btn btn-soft btn-sm">+ Custom</button>
+      </div>
+      <div id="sheet-pack-bar" class="quick-pack-bar hidden">
+        <button type="button" class="pack-chip" data-sheet-pack="pkg_small_parcel">
+          <span>+ Small Parcel</span><small>₹8 &bull; 0% GST</small>
+        </button>
+        <button type="button" class="pack-chip" data-sheet-pack="pkg_big_parcel">
+          <span>+ Big Parcel</span><small>₹15 &bull; 0% GST</small>
+        </button>
+      </div>
+      <div class="chip-row" id="category-chips"></div>
+    </div>
+
+    <div id="menu-items-list" class="sheet-menu-scroll">
+      <div id="menu-items-inner" class="menu-list"></div>
+    </div>
+
+    <div class="cart-dock">
+      <div class="cart-dock-info" id="open-cart-drawer-btn" role="button" tabindex="0">
+        <div class="cart-count-line"><strong id="cart-item-count">0 items</strong> &bull; <span id="cart-total-preview">₹0.00</span></div>
+        <div class="cart-tap-hint">Tap to review, discount &amp; notes</div>
+      </div>
+      <div class="cart-dock-btns">
+        <button type="button" id="dock-kot-btn" class="btn btn-dark btn-sm">Send KOT</button>
+        <button type="button" id="dock-bill-btn" class="btn btn-primary btn-sm">Bill / Pay</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= CART REVIEW & CHECKOUT DRAWER ================= -->
+  <div id="cart-drawer" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true">
+    <div class="drawer">
+      <div class="drawer-head">
+        <div>
+          <h3 id="drawer-title">Order Review</h3>
+          <small id="drawer-subtitle" class="muted">Adjust items, discount, GST &amp; notes</small>
+        </div>
+        <button type="button" class="icon-btn" data-close="cart-drawer" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="drawer-body">
+        <div id="drawer-lines" class="drawer-lines"></div>
+
+        <div class="discount-box">
+          <label class="toggle-row" style="padding:0 0 6px; border-bottom:1px solid #e2e8f0;">
+            <div><strong>Include GST (<span id="drw-gst-pct-label">5</span>%)</strong></div>
+            <input type="checkbox" id="order-gst-toggle" checked>
+          </label>
+          <div style="margin-top:8px;">
+            <label style="font-size:12px; font-weight:700; color:var(--text-2);">Discount (Pre-Tax, optional)</label>
+            <div class="discount-row">
+              <select id="order-disc-type">
+                <option value="fixed">Flat (₹)</option>
+                <option value="percent">Percent (%)</option>
+              </select>
+              <input id="order-disc-value" type="number" min="0" step="0.01" placeholder="0">
+            </div>
+          </div>
+        </div>
+
+        <div class="field-row-2">
+          <div class="field">
+            <label for="order-customer-name">Customer Name</label>
+            <input id="order-customer-name" type="text" maxlength="60" placeholder="Optional">
+          </div>
+          <div class="field">
+            <label for="order-customer-phone">Phone</label>
+            <input id="order-customer-phone" type="tel" maxlength="20" placeholder="Optional">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="order-note">Kitchen / Bill Note</label>
+          <input id="order-note" type="text" maxlength="120" placeholder="e.g., Less spicy, no onion">
+        </div>
+
+        <div class="drawer-totals">
+          <div class="tot-row"><span>Sub Total</span><strong id="drw-subtotal">₹0.00</strong></div>
+          <div class="tot-row hidden" id="drw-disc-row"><span id="drw-disc-label">Discount</span><span id="drw-disc-amt">-₹0.00</span></div>
+          <div class="tot-row" id="drw-tax-row"><span>GST (<span id="drw-tax-rate">5</span>%)</span><span id="drw-tax">₹0.00</span></div>
+          <div class="tot-row"><span>Round Off</span><span id="drw-roundoff">+0.00</span></div>
+          <div class="tot-row grand"><span>Grand Total</span><strong id="drw-total">₹0.00</strong></div>
+        </div>
+
+        <div id="drawer-error" class="alert alert-error hidden"></div>
+      </div>
+
+      <div class="drawer-actions">
+        <div class="drawer-actions-row">
+          <button type="button" id="drw-kot-btn" class="btn btn-dark">Send KOT</button>
+          <button type="button" id="drw-print-bill-btn" class="btn btn-primary">Print Bill</button>
+        </div>
+        <button type="button" id="drw-settle-btn" class="btn btn-success btn-block">Settle &amp; Pay Bill</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MORE ACTIONS MODAL ================= -->
+  <div id="more-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true">
+    <div class="mini-modal">
+      <div class="drawer-head">
+        <h3 id="more-title">Order Actions</h3>
+        <button type="button" class="icon-btn" data-close="more-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="drawer-body" style="display:flex; flex-direction:column; gap:8px;">
+        <button type="button" id="action-save-draft-btn" class="btn btn-outline btn-block">Save Order (Without KOT)</button>
+        <button type="button" id="action-reprint-kot-btn" class="btn btn-outline btn-block">Reprint Full KOT</button>
+        <button type="button" id="action-transfer-btn" class="btn btn-outline btn-block">Shift / Change Table</button>
+        <button type="button" id="action-settle-btn" class="btn btn-success btn-block">Settle &amp; Close Bill</button>
+        <button type="button" id="action-clear-btn" class="btn btn-danger-outline btn-block">Clear / Cancel Order</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= TABLE TRANSFER MODAL ================= -->
+  <div id="transfer-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true">
+    <div class="mini-modal">
+      <div class="drawer-head">
+        <h3>Shift Table Order</h3>
+        <button type="button" class="icon-btn" data-close="transfer-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="drawer-body">
+        <p class="muted" id="transfer-desc">Move order to an available table:</p>
+        <div id="transfer-targets" class="transfer-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= CUSTOM ITEM QUICK-ADD MODAL ================= -->
+  <div id="custom-item-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true">
+    <div class="mini-modal">
+      <div class="drawer-head">
+        <h3>Add Custom Item</h3>
+        <button type="button" class="icon-btn" data-close="custom-item-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="custom-item-form" class="drawer-body">
+        <div class="field">
+          <label for="ci-name">Item Name</label>
+          <input id="ci-name" type="text" maxlength="60" placeholder="e.g., Water Bottle, Extra Gravy" required>
+        </div>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="ci-price">Price (₹)</label>
+            <input id="ci-price" type="number" min="0" step="0.5" placeholder="20" required>
+          </div>
+          <div class="field">
+            <label for="ci-qty">Quantity</label>
+            <input id="ci-qty" type="number" min="1" step="1" value="1" required>
+          </div>
+        </div>
+        <label class="toggle-row" style="margin-bottom:10px;">
+          <div>
+            <strong>Tax Exempt (0% GST)</strong>
+            <small>Check for MRP drinks or packaging</small>
+          </div>
+          <input type="checkbox" id="ci-tax-exempt">
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Add to Order</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= SETTLE & PAYMENT MODAL ================= -->
+  <div id="settle-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true">
+    <div class="mini-modal">
+      <div class="drawer-head">
+        <h3 id="settle-modal-title">Settle Payment</h3>
+        <button type="button" class="icon-btn" data-close="settle-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="drawer-body">
+        <div class="settle-amount">
+          Total Payable
+          <strong id="settle-total-display">₹0.00</strong>
+        </div>
+
+        <div class="pay-methods" id="pay-methods">
+          <button type="button" class="pay-btn active" data-method="Cash">Cash</button>
+          <button type="button" class="pay-btn" data-method="UPI">UPI</button>
+          <button type="button" class="pay-btn" data-method="Card">Card</button>
+          <button type="button" class="pay-btn" data-method="Split">Split</button>
+        </div>
+
+        <div id="cash-panel">
+          <div class="cash-chips" id="cash-chips">
+            <button type="button" class="cash-chip" data-cash="exact">Exact</button>
+            <button type="button" class="cash-chip" data-cash="100">₹100</button>
+            <button type="button" class="cash-chip" data-cash="200">₹200</button>
+            <button type="button" class="cash-chip" data-cash="500">₹500</button>
+            <button type="button" class="cash-chip" data-cash="1000">₹1000</button>
+            <button type="button" class="cash-chip" data-cash="2000">₹2000</button>
+          </div>
+          <div class="field">
+            <label for="settle-cash-received">Cash Received (optional)</label>
+            <input id="settle-cash-received" type="number" step="1" min="0" placeholder="Leave empty for exact">
+          </div>
+          <div id="cash-change-banner" class="change-banner hidden">
+            <span>Change to Return</span>
+            <span id="cash-change-amt">₹0</span>
+          </div>
+        </div>
+
+        <div id="split-panel" class="hidden">
+          <div class="split-grid">
+            <div class="field" style="margin-bottom:0;">
+              <label for="split-cash">Cash (₹)</label>
+              <input id="split-cash" type="number" min="0" step="1" value="0">
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="split-upi">UPI (₹)</label>
+              <input id="split-upi" type="number" min="0" step="1" value="0">
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="split-card">Card (₹)</label>
+              <input id="split-card" type="number" min="0" step="1" value="0">
+            </div>
+          </div>
+          <div id="split-status" class="split-status bad">Remaining: ₹0</div>
+        </div>
+
+        <div id="settle-error" class="alert alert-error hidden"></div>
+        <button type="button" id="confirm-settle-btn" class="btn btn-success btn-lg btn-block">
+          Confirm Paid &amp; Print Bill
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= RESTAURANT PROFILE SETTINGS MODAL ================= -->
+  <div id="profile-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true">
+    <div class="mini-modal">
+      <div class="drawer-head">
+        <h3>Restaurant &amp; Tax Profile</h3>
+        <button type="button" class="icon-btn" data-close="profile-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="profile-form" class="drawer-body">
+        <div class="field">
+          <label for="pf-name">Restaurant Name</label>
+          <input id="pf-name" type="text" maxlength="80" required>
+        </div>
+        <div class="field">
+          <label for="pf-addr1">Address Line 1</label>
+          <input id="pf-addr1" type="text" maxlength="80">
+        </div>
+        <div class="field">
+          <label for="pf-addr2">Address Line 2</label>
+          <input id="pf-addr2" type="text" maxlength="80">
+        </div>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="pf-phone">Phone</label>
+            <input id="pf-phone" type="text" maxlength="40">
+          </div>
+          <div class="field">
+            <label for="pf-gstin">GSTIN</label>
+            <input id="pf-gstin" type="text" maxlength="25">
+          </div>
+        </div>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="pf-cashier">Cashier / Waiter Name</label>
+            <input id="pf-cashier" type="text" maxlength="32">
+          </div>
+          <div class="field">
+            <label for="pf-tax">Default GST %</label>
+            <input id="pf-tax" type="number" min="0" max="50" step="0.5" required>
+          </div>
+        </div>
+        <label class="toggle-row" style="margin-bottom:10px;">
+          <div>
+            <strong>Enable GST by default</strong>
+            <small>Can still be toggled ON/OFF per bill.</small>
+          </div>
+          <input type="checkbox" id="pf-gst-on">
+        </label>
+        <label class="toggle-row" style="margin-bottom:12px;">
+          <div>
+            <strong>Reset Bill / Token / KOT # daily</strong>
+            <small>Starts fresh from #1 every morning.</small>
+          </div>
+          <input type="checkbox" id="pf-reset-daily">
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Save Settings</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= RECEIPT / KOT PRINT PREVIEW MODAL ================= -->
+  <div id="receipt-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="receipt-modal-card">
+      <div class="drawer-head no-print">
+        <h3 id="receipt-modal-title">Bill Receipt</h3>
+        <button type="button" class="icon-btn" data-close="receipt-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="receipt-scroll">
+        <div id="receipt-paper" class="thermal-receipt"></div>
+      </div>
+      <div class="receipt-actions no-print">
+        <button type="button" id="receipt-primary-print-btn" class="btn btn-primary btn-block">Print Receipt</button>
+        <div class="btn-grid-2">
+          <button type="button" id="receipt-rawbt-btn" class="btn btn-dark btn-sm">RawBT Print</button>
+          <button type="button" id="receipt-share-btn" class="btn btn-outline btn-sm">Share / Copy</button>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm btn-block" data-close="receipt-modal">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden no-print" role="status" aria-live="polite"></div>
+
+  <script src="./menu_seed.js?v=1"></script>
+  <script src="./storage.js?v=1"></script>
+  <script src="./billing.js?v=1"></script>
+  <script src="./printer.js?v=1"></script>
+  <script src="./app.js?v=1"></script>
+</body>
+</html>

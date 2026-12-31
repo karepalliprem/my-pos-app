@@ -1,0 +1,1740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Happi Family Dhaba — Local POS</title>
+  <link rel="stylesheet" href="/static/styles.css?v=54">
+</head>
+<body>
+  <!-- ================= FIRST-RUN SETUP SCREEN ================= -->
+  <section id="setup-screen" class="auth-screen hidden no-print" aria-label="Set Master Password">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="shield-badge">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+        </div>
+        <h1>Set Master Password</h1>
+        <p class="auth-subtitle">First-time setup for your local, offline restaurant POS.</p>
+        <div class="security-pills">
+          <span class="pill">Local Wi-Fi Only</span>
+          <span class="pill">AES-256-GCM</span>
+          <span class="pill">Argon2id</span>
+          <span class="pill">Zero Cloud</span>
+        </div>
+      </div>
+
+      <form id="setup-form" class="auth-form" autocomplete="off">
+        <div class="form-row-2">
+          <div class="field">
+            <label for="setup-restaurant">Restaurant Name</label>
+            <input id="setup-restaurant" type="text" value="Happi Family Dhaba" maxlength="80" required>
+          </div>
+          <div class="field-pair">
+            <div class="field">
+              <label for="setup-currency">Currency</label>
+              <select id="setup-currency">
+                <option value="₹" selected>₹ (INR)</option>
+                <option value="$">$ (USD)</option>
+                <option value="€">€ (EUR)</option>
+                <option value="£">£ (GBP)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="setup-tax">Default Tax %</label>
+              <input id="setup-tax" type="number" min="0" max="100" step="0.1" value="5" required>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="setup-password">Master Password <span class="hint">(min 8 characters)</span></label>
+          <div class="password-wrap">
+            <input id="setup-password" type="password" minlength="8" autocomplete="new-password" placeholder="Enter a strong master password" required>
+            <button type="button" class="icon-btn toggle-pw" data-target="setup-password" aria-label="Toggle password visibility">Show</button>
+          </div>
+          <div class="strength-bar" aria-hidden="true">
+            <div id="strength-fill" class="strength-fill"></div>
+          </div>
+          <small id="strength-label" class="field-note">Use a mix of letters, numbers, and symbols.</small>
+        </div>
+
+        <div class="field">
+          <label for="setup-confirm">Confirm Master Password</label>
+          <div class="password-wrap">
+            <input id="setup-confirm" type="password" minlength="8" autocomplete="new-password" placeholder="Re-enter master password" required>
+            <button type="button" class="icon-btn toggle-pw" data-target="setup-confirm" aria-label="Toggle password visibility">Show</button>
+          </div>
+        </div>
+
+        <div id="setup-error" class="alert alert-error hidden" role="alert"></div>
+
+        <div class="privacy-notice">
+          <strong>Important:</strong> Your password is never stored on disk. All menu items, table orders, KOTs, and bills are encrypted locally into <code>data/pos_vault.enc</code>. If you forget your master password, encrypted data cannot be recovered.
+        </div>
+
+        <button type="submit" id="setup-submit" class="btn btn-primary btn-lg btn-block">
+          Create Encrypted Vault &amp; Start POS
+        </button>
+
+        <div class="auth-divider"><span>or</span></div>
+
+        <button type="button" id="setup-restore-btn" class="btn btn-ghost btn-block">
+          Restore Existing Encrypted Backup (.enc)
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ================= LOCK / UNLOCK SCREEN ================= -->
+  <section id="unlock-screen" class="auth-screen hidden no-print" aria-label="Unlock POS">
+    <div class="auth-card auth-card-compact">
+      <div class="auth-header">
+        <div class="shield-badge lock-badge">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+        </div>
+        <h1>POS Vault Locked</h1>
+        <p id="lock-reason-text" class="auth-subtitle">Enter your master password to decrypt and unlock local POS data.</p>
+        <div class="security-pills">
+          <span class="pill">Local Wi-Fi Network</span>
+          <span class="pill">AES-256-GCM Encrypted</span>
+        </div>
+      </div>
+
+      <form id="unlock-form" class="auth-form" autocomplete="off">
+        <div class="field">
+          <label for="unlock-password">Master Password</label>
+          <div class="password-wrap">
+            <input id="unlock-password" type="password" autocomplete="current-password" placeholder="Enter master password" required>
+            <button type="button" class="icon-btn toggle-pw" data-target="unlock-password" aria-label="Toggle password visibility">Show</button>
+          </div>
+        </div>
+
+        <div id="unlock-error" class="alert alert-error hidden" role="alert"></div>
+
+        <button type="submit" id="unlock-submit" class="btn btn-primary btn-lg btn-block">
+          Unlock POS
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ================= MAIN POS APPLICATION ================= -->
+  <div id="app-shell" class="app-shell hidden">
+    <header class="topbar no-print">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">POS</div>
+        <div>
+          <div id="header-restaurant-name" class="brand-name">Happi Family Dhaba</div>
+          <div class="brand-meta">
+            <span id="brand-status-dot" class="status-dot"></span>
+            <span id="brand-meta-text">Local Wi-Fi &bull; AES-256-GCM</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Primary navigation">
+        <button type="button" class="nav-tab active" data-view="tables">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          Tables (Dine-In)
+          <span id="active-tables-badge" class="count-badge">0</span>
+        </button>
+        <button type="button" class="nav-tab" data-view="parcels">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+          Parcels
+          <span id="active-parcels-badge" class="count-badge">0</span>
+        </button>
+        <button type="button" class="nav-tab" data-view="billing">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+          Quick Billing
+        </button>
+        <button type="button" class="nav-tab" data-view="menu">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+          Menu
+        </button>
+        <button type="button" class="nav-tab" data-view="bills">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16l4-2 4 2 4-2 4 2V8z"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="13" y2="14"/></svg>
+          Bills &amp; KOTs
+          <span id="bills-count-badge" class="count-badge">0</span>
+        </button>
+        <button type="button" class="nav-tab" data-view="reports">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          Reports &amp; Backup
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button type="button" id="open-devices-btn" class="btn btn-ghost btn-sm devices-nav-btn" title="Connected Devices &amp; Laptop Manager">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="3" width="13" height="9" rx="1.8"/>
+            <line x1="2" y1="16" x2="15" y2="16"/>
+            <rect x="17" y="7" width="5" height="12" rx="1.2"/>
+          </svg>
+          <span>Devices</span>
+          <span id="connected-devices-badge" class="count-badge devices-count-badge">1</span>
+        </button>
+        <button type="button" id="open-settings-btn" class="btn btn-ghost btn-sm" title="Store Settings">
+          Settings
+        </button>
+        <button type="button" id="lock-app-btn" class="btn btn-danger-outline btn-sm" title="Lock App now (Alt+L)">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          Lock App
+        </button>
+      </div>
+    </header>
+
+    <main class="main-content no-print">
+      <!-- ===== VIEW 1: TABLES (DINE-IN FLOOR) ===== -->
+      <section id="view-tables" class="view active">
+        <div class="tables-toolbar panel">
+          <div class="tables-toolbar-left">
+            <div class="section-switcher" id="table-section-switcher" role="tablist" aria-label="Table sections">
+              <button type="button" class="sec-btn active" data-section="all">All Sections</button>
+            </div>
+            <button type="button" id="add-section-btn" class="btn btn-primary btn-sm">+ Add Section</button>
+          </div>
+
+          <div class="status-legend" aria-label="Table status summary">
+            <span class="legend-item">
+              <span class="legend-dot dot-available"></span>
+              Available <strong id="count-available">40</strong>
+            </span>
+            <span class="legend-item">
+              <span class="legend-dot dot-running"></span>
+              Running Order <strong id="count-running">0</strong>
+            </span>
+            <span class="legend-item">
+              <span class="legend-dot dot-billed"></span>
+              Billed <strong id="count-billed">0</strong>
+            </span>
+          </div>
+
+          <div class="tables-toolbar-right">
+            <button type="button" id="quick-delivery-btn" class="btn btn-primary btn-sm">+ Delivery Order</button>
+          </div>
+        </div>
+
+        <div id="tables-sections-container" class="tables-sections-container"></div>
+      </section>
+
+      <!-- ===== VIEW 1B: PARCELS (RUNNING & TODAY'S SAVED PARCELS) ===== -->
+      <section id="view-parcels" class="view">
+        <div class="tables-toolbar panel parcels-toolbar">
+          <div class="tables-toolbar-left">
+            <div class="section-switcher" id="parcel-status-switcher" role="tablist" aria-label="Parcel status filter">
+              <button type="button" class="sec-btn active" data-parcel-tab="running" role="tab" aria-selected="true">
+                Running Parcels <span id="parcel-tab-running-count" class="count-badge parcel-tab-badge">0</span>
+              </button>
+              <button type="button" class="sec-btn" data-parcel-tab="saved" role="tab" aria-selected="false">
+                Saved Parcels <span id="parcel-tab-saved-count" class="count-badge parcel-tab-badge">0</span>
+              </button>
+              <button type="button" class="sec-btn" data-parcel-tab="all" role="tab" aria-selected="false">
+                All <span id="parcel-tab-all-count" class="count-badge parcel-tab-badge">0</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="status-legend" aria-label="Parcel status summary">
+            <span class="legend-item">
+              <span class="legend-dot dot-running"></span>
+              Running <strong id="parcel-legend-running">0</strong>
+            </span>
+            <span class="legend-item">
+              <span class="legend-dot dot-billed"></span>
+              Billed <strong id="parcel-legend-billed">0</strong>
+            </span>
+            <span class="legend-item">
+              <span class="legend-dot dot-saved"></span>
+              Saved (Today) <strong id="parcel-legend-saved">0</strong>
+            </span>
+          </div>
+
+          <div class="tables-toolbar-right">
+            <button type="button" id="new-parcel-order-btn" class="btn btn-primary btn-sm">+ New Parcel Order</button>
+          </div>
+        </div>
+
+        <div id="parcels-panels-container" class="tables-sections-container"></div>
+      </section>
+
+      <!-- ===== VIEW 2: QUICK BILLING & ORDER ENTRY ===== -->
+      <section id="view-billing" class="view">
+        <div class="billing-layout">
+          <!-- Left: Menu Catalog (Vertical Category Sidebar + Right Food Items Area) -->
+          <div class="panel catalog-panel">
+            <aside class="catalog-sidebar" aria-label="Menu categories">
+              <div class="catalog-sidebar-head">Categories</div>
+              <div id="billing-category-pills" class="category-pills" role="tablist" aria-label="Filter by category"></div>
+            </aside>
+
+            <div class="catalog-items-area">
+              <div class="catalog-toolbar">
+                <div class="search-box">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <input id="billing-search" type="search" placeholder="Search food items...">
+                </div>
+                <button type="button" id="quick-add-item-btn" class="btn btn-primary btn-sm" title="Add a new menu item">+ Add Item</button>
+                <button type="button" id="quick-manage-menu-btn" class="btn btn-ghost btn-sm" title="Edit or delete menu items">Edit / Delete Menu</button>
+              </div>
+
+              <div id="billing-items-grid" class="items-grid"></div>
+            </div>
+          </div>
+
+          <!-- Right: Order Ticket / Current Bill -->
+          <aside class="panel ticket-panel" aria-label="Current Order and Bill">
+            <!-- Order Type Selector -->
+            <div class="order-type-bar">
+              <div id="order-type-selector" class="segmented segmented-3">
+                <button type="button" class="seg-btn active" data-order-type="Dine-In">Dine-In</button>
+                <button type="button" class="seg-btn" data-order-type="Parcel">Parcel</button>
+                <button type="button" class="seg-btn" data-order-type="Delivery">Delivery</button>
+              </div>
+            </div>
+
+            <!-- Context Header (Table Banner for Dine-In, or Takeaway/Delivery Banner) -->
+            <div id="order-context-banner" class="order-context-banner"></div>
+
+            <div class="ticket-note-wrap">
+              <div id="ticket-note-grid" class="ticket-note-grid">
+                <input id="bill-customer-name" type="text" maxlength="80" placeholder="Customer Name (optional)">
+                <input id="bill-customer-phone" type="tel" maxlength="30" placeholder="Phone (optional)" class="hidden">
+                <input id="bill-note" type="text" maxlength="120" placeholder="Kitchen / Order note">
+              </div>
+              <div id="parcel-packing-bar" class="parcel-packing-bar hidden" aria-label="Quick parcel packing charges (0% GST)">
+                <span class="parcel-pack-label">Packing (0% GST):</span>
+                <button type="button" class="parcel-pack-chip" data-add-packing="small">+ Small ₹8</button>
+                <button type="button" class="parcel-pack-chip" data-add-packing="big">+ Big ₹15</button>
+              </div>
+            </div>
+
+            <div id="pending-cancel-banner" class="pending-cancel-banner hidden"></div>
+
+            <div id="cart-lines" class="cart-lines"></div>
+
+            <div class="ticket-footer">
+              <div class="totals-box">
+                <div id="bill-breakdown-drawer" class="bill-breakdown-drawer">
+                  <button
+                    type="button"
+                    id="bill-breakdown-toggle"
+                    class="bill-breakdown-header"
+                    aria-expanded="false"
+                    aria-controls="bill-breakdown-body"
+                  >
+                    <span class="bill-breakdown-label">Bill Breakdown</span>
+                    <span class="bill-breakdown-right">
+                      <span class="bill-breakdown-subtotal">Subtotal: <strong id="bill-breakdown-subtotal">₹0.00</strong></span>
+                      <span class="bill-breakdown-chevron" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                      </span>
+                    </span>
+                  </button>
+
+                  <div id="bill-breakdown-body" class="bill-breakdown-body" aria-hidden="true">
+                    <div class="bill-breakdown-inner">
+                      <div class="total-row subtotal-row">
+                        <div class="subtotal-label-wrap">
+                          <span>Subtotal</span>
+                          <span id="bill-subtotal-packing-note" class="subtotal-packing-note hidden"></span>
+                        </div>
+                        <span id="bill-subtotal">₹0.00</span>
+                      </div>
+                      <div class="total-row discount-row">
+                        <div class="discount-control">
+                          <span class="discount-label">Discount</span>
+                          <select id="bill-discount-type" class="breakdown-select" aria-label="Discount type">
+                            <option value="fixed">₹ Fixed Amount</option>
+                            <option value="percent">% Percentage</option>
+                          </select>
+                          <input id="bill-discount-value" type="number" min="0" step="any" value="0" aria-label="Discount value" placeholder="0">
+                        </div>
+                        <span id="bill-discount-amount" class="discount-amt">-₹0.00</span>
+                      </div>
+                      <div class="total-row tax-row">
+                        <div class="tax-control">
+                          <label for="bill-tax-preset" class="tax-label-text">Tax (GST)</label>
+                          <select id="bill-tax-preset" class="breakdown-select" aria-label="GST tax rate">
+                            <option value="0">0% (No GST)</option>
+                            <option value="5" selected>5% GST</option>
+                            <option value="12">12% GST</option>
+                            <option value="18">18% GST</option>
+                            <option value="custom">Custom %</option>
+                          </select>
+                          <span id="bill-tax-custom-wrap" class="tax-custom-wrap hidden">
+                            <input id="bill-tax-rate" type="number" min="0" max="100" step="0.1" value="5" aria-label="Custom tax percentage">
+                            <span>%</span>
+                          </span>
+                        </div>
+                        <span id="bill-tax-amount" class="tax-amt">+₹0.00</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="total-row grand-total">
+                  <span>Total</span>
+                  <span id="bill-total">₹0.00</span>
+                </div>
+              </div>
+
+              <div class="payment-row">
+                <span class="payment-label">Payment</span>
+                <div id="payment-methods" class="segmented segmented-3">
+                  <button type="button" class="seg-btn active" data-method="Cash">Cash</button>
+                  <button type="button" class="seg-btn" data-method="UPI">UPI</button>
+                  <button type="button" class="seg-btn" data-method="Card">Card</button>
+                </div>
+              </div>
+
+              <!-- Cash Change Calculator (visible whenever Cash is selected) -->
+              <div id="cash-calculator" class="cash-calc-box">
+                <div class="cash-calc-top">
+                  <label for="cash-received-input" class="cash-calc-label">
+                    Cash Received (<span id="cash-currency-symbol">₹</span>)
+                  </label>
+                  <input id="cash-received-input" type="number" min="0" step="any" placeholder="0.00" autocomplete="off">
+                </div>
+                <div id="cash-quick-btns" class="cash-quick-btns">
+                  <button type="button" class="cash-chip cash-chip-exact" data-cash-action="exact">Exact Amount</button>
+                  <button type="button" class="cash-chip" data-cash-add="100">+<span class="cash-sym">₹</span>100</button>
+                  <button type="button" class="cash-chip" data-cash-add="200">+<span class="cash-sym">₹</span>200</button>
+                  <button type="button" class="cash-chip" data-cash-add="500">+<span class="cash-sym">₹</span>500</button>
+                  <button type="button" class="cash-chip cash-chip-clear" data-cash-action="clear">Clear</button>
+                </div>
+                <div id="cash-calc-result" class="cash-calc-result hidden"></div>
+              </div>
+
+              <!-- Dine-In Action Buttons -->
+              <div id="dinein-actions" class="ticket-actions">
+                <button type="button" id="save-kot-btn" class="btn btn-secondary btn-block" disabled>
+                  Save &amp; Print KOT
+                </button>
+                <div class="action-row-2">
+                  <button type="button" id="print-bill-btn" class="btn btn-blue-outline" disabled>
+                    Print Receipt
+                  </button>
+                  <button type="button" id="settle-table-btn" class="btn btn-primary" disabled>
+                    Complete Payment
+                  </button>
+                </div>
+                <div class="ticket-subactions">
+                  <button type="button" id="reprint-table-kot-btn" class="link-btn hidden">Reprint Last KOT</button>
+                  <button type="button" id="clear-table-btn" class="link-btn link-danger hidden">Clear / Cancel Table</button>
+                </div>
+              </div>
+
+              <!-- Takeaway / Delivery Action Buttons -->
+              <div id="quick-actions" class="ticket-actions hidden">
+                <div class="action-row-2">
+                  <button type="button" id="quick-kot-btn" class="btn btn-secondary" disabled>
+                    Print KOT
+                  </button>
+                  <button type="button" id="quick-print-bill-btn" class="btn btn-blue-outline" disabled>
+                    Print Receipt
+                  </button>
+                </div>
+                <button type="button" id="save-bill-btn" class="btn btn-primary btn-block" disabled>
+                  Complete Payment
+                </button>
+                <div id="quick-parcel-subactions" class="ticket-subactions hidden">
+                  <button type="button" id="reprint-parcel-kot-btn" class="link-btn hidden">Reprint Last KOT</button>
+                  <button type="button" id="cancel-parcel-btn" class="link-btn link-danger hidden">Cancel Parcel</button>
+                </div>
+              </div>
+
+              <!-- Edit Saved Bill Action Buttons -->
+              <div id="edit-bill-actions" class="ticket-actions hidden">
+                <button type="button" id="update-bill-btn" class="btn btn-primary btn-block" disabled>
+                  Save Changes
+                </button>
+                <button type="button" id="cancel-edit-bill-btn" class="btn btn-secondary btn-block">
+                  Cancel Edit
+                </button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ===== VIEW 3: MENU MANAGEMENT ===== -->
+      <section id="view-menu" class="view">
+        <div class="panel menu-profile-bar">
+          <div class="menu-profile-bar-info">
+            <strong>Menu Cards</strong>
+            <span id="menu-profile-subtitle" class="muted-text">Assigned to G-Tables (G1&ndash;G20) &amp; Quick Billing / Parcel</span>
+          </div>
+          <div class="menu-profile-controls">
+            <div id="menu-profile-switcher" class="section-switcher" role="tablist" aria-label="Switch menu card">
+              <button type="button" class="sec-btn active" data-menu-profile="default" role="tab" aria-selected="true">
+                Default Menu (G-Tables &amp; Parcel) <span id="menu-count-default" class="count-badge">0</span>
+              </button>
+              <button type="button" class="sec-btn" data-menu-profile="a_section" role="tab" aria-selected="false">
+                A-Section Menu (Tables A1&ndash;A8) <span id="menu-count-ac" class="count-badge">0</span>
+              </button>
+            </div>
+            <button type="button" id="add-menu-card-btn" class="btn btn-primary btn-sm">+ Add Menu Card</button>
+            <button type="button" id="rename-menu-card-btn" class="btn btn-ghost btn-sm hidden" title="Rename this custom menu card">Rename</button>
+            <button type="button" id="delete-menu-card-btn" class="btn btn-danger-outline btn-sm hidden" title="Delete this custom menu card">Delete Card</button>
+          </div>
+        </div>
+
+        <div class="menu-layout">
+          <!-- Categories Card -->
+          <div class="panel categories-panel">
+            <div class="panel-header">
+              <div>
+                <h2>Categories</h2>
+                <p class="muted-text">Organize your restaurant menu</p>
+              </div>
+              <button type="button" id="add-category-btn" class="btn btn-primary btn-sm">+ Add Category</button>
+            </div>
+            <div id="categories-list" class="categories-list"></div>
+          </div>
+
+          <!-- Items Card -->
+          <div class="panel items-panel">
+            <div class="panel-header">
+              <div>
+                <h2>Menu Items</h2>
+                <p class="muted-text">Add, edit, or delete dishes &amp; prices</p>
+              </div>
+              <div class="header-actions">
+                <button type="button" id="bulk-delete-items-btn" class="btn btn-danger btn-sm hidden">Delete Selected (0)</button>
+                <button type="button" id="clear-menu-btn" class="btn btn-danger-outline btn-sm hidden">Clear All Menu</button>
+                <button type="button" id="add-item-btn" class="btn btn-primary btn-sm">+ Add Item</button>
+              </div>
+            </div>
+
+            <div class="menu-filters">
+              <div class="search-box">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input id="menu-search" type="search" placeholder="Search items by name...">
+              </div>
+              <select id="menu-category-filter" aria-label="Filter items by category">
+                <option value="all">All Categories</option>
+              </select>
+            </div>
+
+            <div id="menu-items-table-wrap" class="table-wrap"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== VIEW 4: SAVED BILLS & KOT HISTORY ===== -->
+      <section id="view-bills" class="view">
+        <!-- Date Filter & Day-to-Day Navigation Bar (Owner/Admin Only for Historical Ranges) -->
+        <div id="bills-date-toolbar" class="panel reports-toolbar bills-date-toolbar">
+          <div class="report-presets" id="bills-date-presets" role="tablist" aria-label="Bills and KOTs date presets">
+            <button type="button" class="sec-btn active" data-bills-preset="today">Today</button>
+            <button type="button" class="sec-btn" data-bills-preset="yesterday">Yesterday</button>
+            <button type="button" class="sec-btn" data-bills-preset="7days">Last 7 Days</button>
+            <button type="button" class="sec-btn" data-bills-preset="month">This Month</button>
+            <button type="button" class="sec-btn" data-bills-preset="all">All Time</button>
+          </div>
+
+          <div class="report-date-range">
+            <div class="day-nav-group" aria-label="Day-to-day navigation">
+              <button type="button" id="bills-prev-day-btn" class="btn btn-ghost btn-sm" title="Previous Day">&lsaquo; Prev Day</button>
+              <button type="button" id="bills-next-day-btn" class="btn btn-ghost btn-sm" title="Next Day" disabled>Next Day &rsaquo;</button>
+            </div>
+            <label class="date-field">
+              <span>From</span>
+              <input id="bills-from" type="date">
+            </label>
+            <label class="date-field">
+              <span>To</span>
+              <input id="bills-to" type="date">
+            </label>
+            <button type="button" id="apply-bills-range-btn" class="btn btn-secondary btn-sm">Apply</button>
+          </div>
+        </div>
+
+        <!-- Staff Privacy Banner (Shown when non-admin/staff role is active) -->
+        <div id="bills-staff-privacy-note" class="staff-privacy-bar hidden">
+          <span>Showing <strong>Today&apos;s Bills &amp; KOTs</strong> &bull; Revenue, tax summaries, and historical date filters are restricted to Owner Access.</span>
+        </div>
+
+        <div id="bills-stats-grid" class="stats-grid stats-grid-5">
+          <div class="stat-card">
+            <span class="stat-label">Saved Bills</span>
+            <strong id="stat-total-bills" class="stat-value">0</strong>
+            <span id="stat-bills-range" class="stat-sub">Today</span>
+          </div>
+          <div id="stat-revenue-card" class="stat-card">
+            <span class="stat-label">Total Revenue</span>
+            <strong id="stat-total-revenue" class="stat-value">₹0.00</strong>
+            <span id="stat-revenue-range" class="stat-sub">Today</span>
+          </div>
+          <div id="stat-tax-card" class="stat-card">
+            <span class="stat-label">Tax Collected (GST)</span>
+            <strong id="stat-total-tax" class="stat-value">₹0.00</strong>
+            <span id="stat-tax-breakdown" class="stat-sub">CGST ₹0.00 + SGST ₹0.00</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">KOTs Generated</span>
+            <strong id="stat-total-kots" class="stat-value">0</strong>
+            <span id="stat-kots-range" class="stat-sub">Today</span>
+          </div>
+          <div class="stat-card stat-card-danger">
+            <span class="stat-label">Canceled Bills</span>
+            <strong id="stat-total-canceled" class="stat-value">0</strong>
+            <span id="stat-canceled-amount" class="stat-sub">Value: ₹0.00</span>
+          </div>
+        </div>
+
+        <div class="panel bills-panel">
+          <div class="panel-header">
+            <div class="subtab-bar" id="history-subtabs">
+              <button type="button" class="subtab-btn active" data-subtab="bills">Saved Bills <span id="bills-subtab-badge" class="count-badge">0</span></button>
+              <button type="button" class="subtab-btn" data-subtab="canceled">Canceled Bills <span id="canceled-subtab-badge" class="count-badge count-badge-danger">0</span></button>
+              <button type="button" class="subtab-btn" data-subtab="kots">KOT History <span id="kots-subtab-badge" class="count-badge">0</span></button>
+            </div>
+            <div class="search-box compact">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input id="bills-search" type="search" placeholder="Search bill #, table, reason, KOT...">
+            </div>
+          </div>
+          <div id="bills-list-wrap" class="table-wrap"></div>
+          <div id="canceled-bills-list-wrap" class="table-wrap hidden"></div>
+          <div id="kots-list-wrap" class="table-wrap hidden"></div>
+        </div>
+      </section>
+
+      <!-- ===== VIEW 5: DAILY SALES REPORTS & ENCRYPTED BACKUP (OWNER RESTRICTED) ===== -->
+      <section id="view-reports" class="view">
+        <!-- Owner Access Gate (Shown until Master Password is verified) -->
+        <div id="reports-owner-lock-gate" class="owner-gate-wrap">
+          <div class="panel owner-gate-card">
+            <div class="shield-badge lock-badge" style="margin: 0 auto 12px;">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+            </div>
+            <h2>Owner Access Required</h2>
+            <p class="muted-text owner-gate-desc">
+              Financial reports, historical total discount summaries, CSV exports, and database backups are restricted to the Owner.
+            </p>
+            <form id="reports-owner-unlock-form" class="owner-gate-form" autocomplete="off">
+              <div class="field">
+                <label for="reports-owner-credential">Master Password</label>
+                <div class="password-wrap">
+                  <input id="reports-owner-credential" type="password" autocomplete="off" placeholder="Enter Master Password" required>
+                  <button type="button" class="icon-btn toggle-pw" data-target="reports-owner-credential" aria-label="Toggle visibility">Show</button>
+                </div>
+              </div>
+              <div id="reports-owner-error" class="alert alert-error hidden" role="alert"></div>
+              <button type="submit" id="reports-owner-submit-btn" class="btn btn-primary btn-lg btn-block">
+                Unlock Owner Reports &amp; Backup
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Owner-Only Financial Reports & Backup Content -->
+        <div id="reports-owner-content" class="hidden">
+          <div class="owner-mode-banner">
+            <div class="owner-mode-banner-left">
+              <span class="owner-mode-dot"></span>
+              <strong>Owner Access Active</strong>
+              <span class="muted-text">Viewing restricted financial reports, discount summaries &amp; data backups</span>
+            </div>
+            <button type="button" id="lock-owner-access-btn" class="btn btn-danger-outline btn-sm">
+              Lock Owner Access
+            </button>
+          </div>
+
+        <!-- Date Filter & Export Bar -->
+        <div class="panel reports-toolbar">
+          <div class="report-presets" id="report-presets" role="tablist" aria-label="Report date presets">
+            <button type="button" class="sec-btn active" data-preset="today">Today</button>
+            <button type="button" class="sec-btn" data-preset="yesterday">Yesterday</button>
+            <button type="button" class="sec-btn" data-preset="7days">Last 7 Days</button>
+            <button type="button" class="sec-btn" data-preset="month">This Month</button>
+            <button type="button" class="sec-btn" data-preset="all">All Time</button>
+          </div>
+
+          <div class="report-date-range">
+            <label class="date-field">
+              <span>From</span>
+              <input id="report-from" type="date">
+            </label>
+            <label class="date-field">
+              <span>To</span>
+              <input id="report-to" type="date">
+            </label>
+            <button type="button" id="apply-report-range-btn" class="btn btn-secondary btn-sm">Apply</button>
+            <button type="button" id="export-csv-btn" class="btn btn-primary btn-sm">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Export CSV
+            </button>
+            <button type="button" id="delete-previous-data-btn" class="btn btn-danger btn-sm">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+              Delete Previous Data
+            </button>
+          </div>
+
+          <div class="report-section-filter-row">
+            <span class="report-section-filter-label">Section:</span>
+            <div class="section-switcher report-section-switcher" id="report-section-filter" role="tablist" aria-label="Filter report by section">
+              <button type="button" class="sec-btn active" data-report-section="all">All Sections</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPI Summary Cards -->
+        <div class="stats-grid stats-grid-5">
+          <div class="stat-card stat-card-accent">
+            <span class="stat-label">Total Sales</span>
+            <strong id="rep-total-sales" class="stat-value">$0.00</strong>
+            <span id="rep-sub-tax" class="stat-sub">Subtotal $0.00 &bull; Tax $0.00</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Bill Count</span>
+            <strong id="rep-bill-count" class="stat-value">0</strong>
+            <span id="rep-avg-bill" class="stat-sub">Avg Bill: $0.00</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Items Sold</span>
+            <strong id="rep-items-sold" class="stat-value">0</strong>
+            <span id="rep-range-label" class="stat-sub">Today</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Payment Split</span>
+            <div id="rep-top-payment" class="stat-value" style="font-size:18px;">—</div>
+            <span id="rep-payment-mini" class="stat-sub">Cash / UPI / Card</span>
+          </div>
+          <div id="rep-canceled-card" class="stat-card stat-card-danger stat-card-clickable" title="Click to view canceled bills details">
+            <span class="stat-label">Canceled Bills</span>
+            <strong id="rep-canceled-count" class="stat-value">0</strong>
+            <span id="rep-canceled-amount" class="stat-sub">Canceled Value: $0.00</span>
+          </div>
+        </div>
+
+        <!-- Breakdowns Row -->
+        <div class="reports-grid-2">
+          <!-- Payment Breakdown (Cash / UPI / Card) -->
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Payment Mode Breakdown</h2>
+                <p class="muted-text">Sales split by Cash, UPI, and Card</p>
+              </div>
+            </div>
+            <div id="rep-payment-breakdown" class="breakdown-list"></div>
+          </div>
+
+          <!-- Order Type Breakdown (Dine-In / Parcel / Delivery) -->
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Order Type Breakdown</h2>
+                <p class="muted-text">Sales split by Dine-In, Parcel, and Delivery</p>
+              </div>
+            </div>
+            <div id="rep-ordertype-breakdown" class="breakdown-list"></div>
+          </div>
+        </div>
+
+        <!-- Unified Category Sales Breakdown -->
+        <div id="rep-category-sales-panel" class="panel" style="margin-bottom: 18px;">
+          <div class="panel-header category-sales-panel-header">
+            <div>
+              <h2>Category Sales Breakdown</h2>
+              <p id="rep-category-sales-subtitle" class="muted-text">Unified category breakdown combining all sections (Section G, Section A, Kittu &amp; Parcel) with zero duplicate categories or items</p>
+            </div>
+            <div class="category-sales-toolbar">
+              <span id="rep-categories-summary-badge" class="section-tag">0 Categories &bull; 0 Items</span>
+              <div class="category-sort-group" id="rep-category-sort" role="group" aria-label="Sort items inside each category">
+                <button type="button" class="cat-sort-btn active" data-cat-sort="qty">Highest Qty</button>
+                <button type="button" class="cat-sort-btn" data-cat-sort="alpha">A&ndash;Z</button>
+              </div>
+              <div class="category-expand-actions">
+                <button type="button" id="rep-expand-all-cats-btn" class="btn btn-ghost btn-sm">Expand All</button>
+                <button type="button" id="rep-collapse-all-cats-btn" class="btn btn-ghost btn-sm">Collapse All</button>
+              </div>
+            </div>
+          </div>
+          <div id="rep-category-sales-wrap" class="category-sales-container"></div>
+        </div>
+
+        <!-- Item-Wise Sales Table -->
+        <div class="panel" style="margin-bottom: 18px;">
+          <div class="panel-header">
+            <div>
+              <h2>Item-Wise Sales</h2>
+              <p class="muted-text">Top-selling menu items for the selected date range</p>
+            </div>
+            <span id="rep-unique-items-badge" class="section-tag">0 Items</span>
+          </div>
+          <div id="rep-item-sales-wrap" class="table-wrap"></div>
+        </div>
+
+        <!-- Canceled Bills Details Table -->
+        <div id="rep-canceled-panel" class="panel" style="margin-bottom: 18px;">
+          <div class="panel-header">
+            <div>
+              <h2>Canceled Bills Details</h2>
+              <p class="muted-text">Bills and table orders canceled during the selected date range (excluded from Total Sales)</p>
+            </div>
+            <span id="rep-canceled-badge" class="section-tag section-tag-danger">0 Canceled</span>
+          </div>
+          <div id="rep-canceled-bills-wrap" class="table-wrap"></div>
+        </div>
+
+        <!-- Encrypted Backup & Restore Card (USB-ready) -->
+        <div class="panel backup-panel">
+          <div class="panel-header">
+            <div>
+              <h2>Encrypted Backup &amp; Restore</h2>
+              <p class="muted-text">Export your already-encrypted AES-256-GCM vault file to a USB drive or restore a previous backup</p>
+            </div>
+            <span class="pill">AES-256-GCM &bull; Argon2id</span>
+          </div>
+          <div class="backup-body">
+            <div class="backup-info-box">
+              <div class="backup-meta-row">
+                <span>Vault File</span>
+                <strong id="backup-vault-file">pos_vault.enc</strong>
+              </div>
+              <div class="backup-meta-row">
+                <span>Encrypted Size</span>
+                <strong id="backup-vault-size">—</strong>
+              </div>
+              <div class="backup-meta-row">
+                <span>Last Saved</span>
+                <strong id="backup-vault-modified">—</strong>
+              </div>
+              <div class="backup-meta-row">
+                <span>Auto Daily Backup</span>
+                <strong id="backup-auto-status">./backups/ (30-day rolling)</strong>
+              </div>
+              <div class="backup-meta-row">
+                <span>Latest Daily Snapshot</span>
+                <strong id="backup-auto-latest">—</strong>
+              </div>
+              <p class="backup-hint">
+                <strong>Backup Data</strong> downloads a complete timestamped <code>.zip</code> (saved bills, discount logs, KOT history, menu items, table sections A, G, Kittu &amp; Parcel + encrypted vault). Automatic daily snapshots are saved in <code>./backups/</code> (last 30 days kept).
+              </p>
+            </div>
+
+            <div class="backup-actions-col">
+              <button type="button" id="reports-backup-data-btn" class="btn btn-primary btn-lg">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Backup Data (.zip)
+              </button>
+              <button type="button" id="download-backup-btn" class="btn btn-secondary btn-lg">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                Download Encrypted Vault (.enc)
+              </button>
+              <button type="button" id="open-restore-modal-btn" class="btn btn-ghost btn-lg">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                Restore Encrypted Backup
+              </button>
+            </div>
+          </div>
+        </div>
+        </div><!-- /#reports-owner-content -->
+      </section>
+    </main>
+  </div>
+
+  <!-- ================= MODALS ================= -->
+
+  <!-- Category Modal -->
+  <div id="category-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="category-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="category-modal-title">Add Category</h3>
+        <button type="button" class="icon-close" data-close-modal="category-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="category-form" class="modal-body">
+        <input type="hidden" id="cat-id">
+        <div class="field">
+          <label for="cat-menu-profile">Menu Section</label>
+          <select id="cat-menu-profile">
+            <option value="all" id="cat-profile-all-opt">All Menu Sections (G &amp; Parcel, A Section, Kittu &amp; All Menus)</option>
+            <option value="default">G Section &amp; Parcel Menu (G1–G20 &amp; Parcel)</option>
+            <option value="a_section">A Section Menu (Tables A1–A8)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="cat-name">Category Name</label>
+          <input id="cat-name" type="text" maxlength="50" placeholder="e.g., Starters, Mains, Beverages" required>
+        </div>
+        <div class="field">
+          <label>Tag Color</label>
+          <div id="cat-color-picker" class="color-swatches"></div>
+        </div>
+        <div id="category-form-error" class="alert alert-error hidden"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal="category-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Category</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delete Category Modal -->
+  <div id="delete-category-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="delete-cat-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="delete-cat-title">Delete Category</h3>
+        <button type="button" class="icon-close" data-close-modal="delete-category-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="delete-cat-message" class="modal-text"></p>
+        <div class="modal-actions modal-actions-stack">
+          <button type="button" id="delete-cat-uncategorize" class="btn btn-secondary">Keep Items (Uncategorized) &amp; Delete Category</button>
+          <button type="button" id="delete-cat-with-items" class="btn btn-danger">Delete Category &amp; All Its Items</button>
+          <button type="button" class="btn btn-ghost" data-close-modal="delete-category-modal">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Menu Item Modal -->
+  <div id="item-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="item-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="item-modal-title">Add Menu Item</h3>
+        <button type="button" class="icon-close" data-close-modal="item-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="item-form" class="modal-body">
+        <input type="hidden" id="item-id">
+        <div class="field">
+          <label for="item-menu-profile">Menu Section</label>
+          <select id="item-menu-profile">
+            <option value="default">G Section &amp; Parcel Menu (G1–G20 &amp; Parcel)</option>
+            <option value="a_section">A Section Menu (Tables A1–A8)</option>
+            <option value="both" id="item-profile-both-opt">Both Menus (G &amp; Parcel + A Section)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="item-name">Item Name</label>
+          <input id="item-name" type="text" maxlength="80" placeholder="e.g., Chicken Biryani" required>
+        </div>
+        <div id="item-link-hint" class="alert alert-info hidden"></div>
+        <div id="item-single-section" class="form-row-2">
+          <div class="field">
+            <label for="item-category">Main Category</label>
+            <select id="item-category"></select>
+          </div>
+          <div class="field">
+            <label for="item-price">Price</label>
+            <input id="item-price" type="number" min="0" step="0.01" placeholder="e.g., 240">
+          </div>
+        </div>
+        <div id="item-both-section" class="both-section-box hidden">
+          <div class="both-section-group">
+            <div class="both-section-label">G Section &amp; Parcel Menu</div>
+            <div class="form-row-2">
+              <div class="field">
+                <label for="item-cat-default">G / Parcel Main Category</label>
+                <select id="item-cat-default"></select>
+              </div>
+              <div class="field">
+                <label for="item-price-default">G / Parcel Price</label>
+                <input id="item-price-default" type="number" min="0" step="0.01" placeholder="e.g., 240">
+              </div>
+            </div>
+          </div>
+          <div class="both-section-group">
+            <div class="both-section-label">A Section Menu (Tables A1–A8)</div>
+            <div class="form-row-2">
+              <div class="field">
+                <label for="item-cat-ac">A Section Main Category</label>
+                <select id="item-cat-ac"></select>
+              </div>
+              <div class="field">
+                <label for="item-price-ac">A Section Price</label>
+                <input id="item-price-ac" type="number" min="0" step="0.01" placeholder="e.g., 280">
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label for="item-description">Short Description <span class="hint">(optional)</span></label>
+          <input id="item-description" type="text" maxlength="160" placeholder="e.g., Fresh basil, mozzarella, stone-baked">
+        </div>
+        <label class="checkbox-row checkbox-row-fav">
+          <input id="item-is-favourite" type="checkbox">
+          <span>&#9733; Show in Favourite <span class="hint">(synced with main category — single shared item)</span></span>
+        </label>
+        <label class="checkbox-row">
+          <input id="item-available" type="checkbox" checked>
+          <span>Available for Quick Billing</span>
+        </label>
+        <label class="checkbox-row">
+          <input id="item-tax-exempt" type="checkbox">
+          <span>No GST / Tax Exempt (0% GST)</span>
+        </label>
+        <div id="item-form-error" class="alert alert-error hidden"></div>
+        <div class="modal-actions" style="justify-content: space-between;">
+          <button type="button" id="modal-delete-item-btn" class="btn btn-danger-outline hidden">Delete Item</button>
+          <div style="display:flex; gap:10px; margin-left:auto;">
+            <button type="button" class="btn btn-ghost" data-close-modal="item-modal">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Item</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Store Settings / Restaurant Profile Modal -->
+  <div id="settings-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header">
+        <h3 id="settings-modal-title">Settings &mdash; Restaurant Profile</h3>
+        <button type="button" class="icon-close" data-close-modal="settings-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="settings-form" class="modal-body">
+        <div class="field">
+          <label for="settings-restaurant">Restaurant Name</label>
+          <input id="settings-restaurant" type="text" maxlength="80" placeholder="Happi Family Dhaba" required>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="settings-address1">Address Line 1</label>
+            <input id="settings-address1" type="text" maxlength="120" placeholder="NH147, Thondavada,">
+          </div>
+          <div class="field">
+            <label for="settings-address2">Address Line 2</label>
+            <input id="settings-address2" type="text" maxlength="120" placeholder="Chandragiri Mandal, Tirupati">
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="settings-phone">Phone Number(s)</label>
+            <input id="settings-phone" type="text" maxlength="60" placeholder="7777801804/8500001978">
+          </div>
+          <div class="field">
+            <label for="settings-gstin">GSTIN</label>
+            <input id="settings-gstin" type="text" maxlength="40" placeholder="37AHOPK4605N1ZU">
+          </div>
+        </div>
+        <div class="form-row-3">
+          <div class="field">
+            <label for="settings-cashier">Cashier / Biller</label>
+            <input id="settings-cashier" type="text" maxlength="40" placeholder="biller" required>
+          </div>
+          <div class="field">
+            <label for="settings-currency">Currency</label>
+            <input id="settings-currency" type="text" maxlength="6" required>
+          </div>
+          <div class="field">
+            <label for="settings-tax">Default GST (%)</label>
+            <input id="settings-tax" type="number" min="0" max="100" step="0.1" required>
+          </div>
+        </div>
+        <div class="setting-toggle-card">
+          <label class="switch-row" for="settings-reset-daily">
+            <div class="switch-text">
+              <strong>Reset Bill Numbers Daily (Start from #1 each day)</strong>
+              <small class="field-note">Starts each new day at #1 while keeping past bills intact. Turn off for continuous numbering.</small>
+            </div>
+            <span class="toggle-switch">
+              <input id="settings-reset-daily" type="checkbox" checked>
+              <span class="toggle-slider"></span>
+            </span>
+          </label>
+        </div>
+        <div id="settings-form-error" class="alert alert-error hidden"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal="settings-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Settings</button>
+        </div>
+
+        <div class="settings-owner-section">
+          <div class="settings-owner-head">
+            <div>
+              <strong>Owner Menu &mdash; Data Backup &amp; Security</strong>
+              <small class="field-note">Protected by Master Password so staff cannot export financial records.</small>
+            </div>
+            <span id="settings-owner-pin-pill" class="pill">Master Password Protected</span>
+          </div>
+          <div class="settings-backup-box">
+            <div class="settings-backup-meta">
+              <div><strong>Automatic Daily Backup:</strong> <code id="settings-auto-backup-folder">./backups/</code> (last 30 days kept)</div>
+              <div id="settings-auto-backup-latest" class="muted-text">Checks automatically on app start &amp; daily reset</div>
+            </div>
+            <div class="settings-owner-actions">
+              <button type="button" id="settings-backup-data-btn" class="btn btn-primary">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Backup Data
+              </button>
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Bill Receipt Preview Modal -->
+  <div id="receipt-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="receipt-modal-title">
+    <div class="modal-card receipt-modal-card">
+      <div class="modal-header no-print">
+        <h3 id="receipt-modal-title">Bill Receipt</h3>
+        <button type="button" class="icon-close" data-close-modal="receipt-modal" aria-label="Close">&times;</button>
+      </div>
+      <div id="receipt-nav-bar" class="receipt-nav-bar no-print hidden" aria-label="Saved bills navigation">
+        <button type="button" id="receipt-prev-btn" class="btn btn-ghost btn-sm" title="Previous Bill (Left Arrow)">&larr; Previous Bill</button>
+        <span id="receipt-nav-counter" class="receipt-nav-counter">1 of 1</span>
+        <button type="button" id="receipt-next-btn" class="btn btn-ghost btn-sm" title="Next Bill (Right Arrow)">Next Bill &rarr;</button>
+      </div>
+      <div class="modal-body">
+        <div id="receipt-discount-summary" class="receipt-discount-summary no-print hidden"></div>
+        <div id="receipt-content" class="receipt-paper thermal-receipt"></div>
+        <div id="receipt-status-note" class="receipt-status-note no-print"></div>
+        <label id="receipt-cash-toggle-wrap" class="checkbox-row no-print hidden" style="margin-top: 2px;">
+          <input id="receipt-show-cash" type="checkbox" checked>
+          <span>Print Cash Received &amp; Change Returned on receipt</span>
+        </label>
+        <div class="modal-actions no-print" style="justify-content: space-between;">
+          <button type="button" id="receipt-edit-bill-btn" class="btn btn-secondary hidden">Edit Bill</button>
+          <div style="display:flex; gap:10px; margin-left:auto;">
+            <button type="button" class="btn btn-ghost" data-close-modal="receipt-modal">Close</button>
+            <button type="button" id="print-receipt-btn" class="btn btn-primary">Print Receipt</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Saved Bill Modal -->
+  <div id="edit-bill-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="edit-bill-modal-title">
+    <div class="modal-card modal-card-edit-bill">
+      <div class="modal-header edit-bill-header">
+        <div class="edit-bill-title-wrap">
+          <h3 id="edit-bill-modal-title">Edit Bill</h3>
+          <span id="edit-bill-meta-badge" class="edit-bill-meta-badge"></span>
+          <span id="edit-bill-dirty-badge" class="unsaved-badge hidden">Unsaved changes</span>
+        </div>
+        <button type="button" id="edit-bill-close-x" class="icon-close" aria-label="Close Edit Bill">&times;</button>
+      </div>
+
+      <form id="edit-bill-form" class="modal-body edit-bill-body" autocomplete="off">
+        <div class="edit-bill-grid">
+          <!-- Left Column: Items, Quantities, Rates & Add from Menu -->
+          <div class="edit-bill-col-items">
+            <div class="edit-bill-section-head">
+              <h4>Bill Items &amp; Rates</h4>
+              <span id="edit-bill-items-count" class="muted-text">0 items</span>
+            </div>
+
+            <div id="edit-bill-lines-list" class="edit-bill-lines-list"></div>
+
+            <!-- Add New Item from Menu -->
+            <div class="edit-bill-add-panel">
+              <div class="edit-bill-add-head">
+                <strong>+ Add Item from Menu</strong>
+                <select id="edit-bill-menu-profile" class="edit-bill-select-sm" aria-label="Menu card filter"></select>
+              </div>
+              <div class="edit-bill-add-filters">
+                <div class="search-box compact" style="flex:1;">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <input id="edit-bill-menu-search" type="search" placeholder="Search menu items to add...">
+                </div>
+                <select id="edit-bill-menu-category" class="edit-bill-select-sm" aria-label="Filter menu items by category">
+                  <option value="all">All Categories</option>
+                </select>
+              </div>
+              <div id="edit-bill-menu-results" class="edit-bill-menu-results"></div>
+            </div>
+
+            <!-- Audit Edit History (Collapsible) -->
+            <details id="edit-bill-history-details" class="edit-bill-history hidden">
+              <summary id="edit-bill-history-summary">Edit History (0)</summary>
+              <div id="edit-bill-history-list" class="edit-bill-history-list"></div>
+            </details>
+          </div>
+
+          <!-- Right Column: Metadata, Payment, Discount, Tax & Live Totals -->
+          <div class="edit-bill-col-meta">
+            <div class="edit-bill-meta-card">
+              <!-- Read-Only Date & Time (+ Owner Audit Override) -->
+              <div class="field">
+                <label for="edit-bill-datetime-display">Date &amp; Time <span class="hint">(Original timestamp)</span></label>
+                <input id="edit-bill-datetime-display" type="text" readonly class="readonly-input">
+                <div id="edit-bill-override-dt-staff-note" class="field-note">Read-only to protect historical audit timestamps. Owner access required to override.</div>
+                <div id="edit-bill-override-dt-owner-wrap" class="edit-dt-override-box hidden">
+                  <label class="checkbox-row" style="margin:0;">
+                    <input id="edit-bill-override-dt-toggle" type="checkbox">
+                    <span>Audit Override Date &amp; Time <span class="hint">(Owner only)</span></span>
+                  </label>
+                  <div id="edit-bill-override-dt-input-wrap" class="hidden" style="margin-top:8px;">
+                    <input id="edit-bill-datetime-override" type="datetime-local">
+                    <small class="field-note">Requires an Audit / Edit Reason below.</small>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Payment Mode -->
+              <div class="field">
+                <label>Payment Mode</label>
+                <div id="edit-bill-payment-methods" class="segmented segmented-4">
+                  <button type="button" class="seg-btn active" data-edit-pay="Cash">Cash</button>
+                  <button type="button" class="seg-btn" data-edit-pay="UPI">UPI</button>
+                  <button type="button" class="seg-btn" data-edit-pay="Card">Card</button>
+                  <button type="button" class="seg-btn" data-edit-pay="Split">Split</button>
+                </div>
+              </div>
+
+              <!-- Split Payment Breakdown -->
+              <div id="edit-bill-split-box" class="edit-split-box hidden">
+                <div class="edit-split-head">
+                  <strong>Split Payment Amounts</strong>
+                  <span id="edit-bill-split-status" class="edit-split-status">Remaining: ₹0.00</span>
+                </div>
+                <div class="edit-split-inputs">
+                  <label class="edit-split-field">
+                    <span>Cash</span>
+                    <div class="edit-split-input-row">
+                      <input id="edit-split-cash" type="number" min="0" step="0.01" placeholder="0.00">
+                      <button type="button" class="btn btn-ghost btn-xs" data-fill-split="Cash" title="Fill remaining amount into Cash">Fill</button>
+                    </div>
+                  </label>
+                  <label class="edit-split-field">
+                    <span>UPI</span>
+                    <div class="edit-split-input-row">
+                      <input id="edit-split-upi" type="number" min="0" step="0.01" placeholder="0.00">
+                      <button type="button" class="btn btn-ghost btn-xs" data-fill-split="UPI" title="Fill remaining amount into UPI">Fill</button>
+                    </div>
+                  </label>
+                  <label class="edit-split-field">
+                    <span>Card</span>
+                    <div class="edit-split-input-row">
+                      <input id="edit-split-card" type="number" min="0" step="0.01" placeholder="0.00">
+                      <button type="button" class="btn btn-ghost btn-xs" data-fill-split="Card" title="Fill remaining amount into Card">Fill</button>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Optional Cash Received -->
+              <div id="edit-bill-cash-box" class="edit-cash-box">
+                <div class="field" style="margin:0;">
+                  <label for="edit-bill-cash-received">Cash Received <span class="hint">(optional)</span></label>
+                  <input id="edit-bill-cash-received" type="number" min="0" step="0.01" placeholder="Leave blank or enter cash tendered">
+                </div>
+                <div id="edit-bill-cash-change" class="field-note"></div>
+              </div>
+
+              <!-- Discount & GST Controls -->
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="edit-bill-discount-type">Discount Type <span class="hint">(No GST)</span></label>
+                  <select id="edit-bill-discount-type">
+                    <option value="fixed">₹ Fixed Amount</option>
+                    <option value="percent">% Percentage</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="edit-bill-discount-value">Discount Value</label>
+                  <input id="edit-bill-discount-value" type="number" min="0" step="any" value="0" placeholder="0">
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="edit-bill-tax-preset">Tax Rule (GST)</label>
+                  <select id="edit-bill-tax-preset">
+                    <option value="0">0% (No GST)</option>
+                    <option value="5">5% GST</option>
+                    <option value="12">12% GST</option>
+                    <option value="18">18% GST</option>
+                    <option value="custom">Custom %</option>
+                  </select>
+                </div>
+                <div id="edit-bill-tax-custom-wrap" class="field hidden">
+                  <label for="edit-bill-tax-rate">Custom GST %</label>
+                  <input id="edit-bill-tax-rate" type="number" min="0" max="100" step="0.1" value="5">
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="edit-bill-customer-name">Customer Name <span class="hint">(optional)</span></label>
+                  <input id="edit-bill-customer-name" type="text" maxlength="80" placeholder="Customer name">
+                </div>
+                <div class="field">
+                  <label for="edit-bill-customer-phone">Phone <span class="hint">(optional)</span></label>
+                  <input id="edit-bill-customer-phone" type="tel" maxlength="30" placeholder="Phone number">
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="edit-bill-note">Notes / Special Instructions</label>
+                <input id="edit-bill-note" type="text" maxlength="200" placeholder="e.g., Extra spicy, corrected order, customer request">
+              </div>
+
+              <div class="field">
+                <label for="edit-bill-reason">Edit Reason / Audit Note <span id="edit-bill-reason-hint" class="hint">(optional)</span></label>
+                <input id="edit-bill-reason" type="text" maxlength="200" placeholder="e.g., Added missing drink, fixed payment mode">
+              </div>
+            </div>
+
+            <!-- Live Recalculated Totals -->
+            <div id="edit-bill-totals-box" class="edit-bill-totals-box"></div>
+          </div>
+        </div>
+
+        <!-- Inline Error + Suggest Cancel Banner -->
+        <div id="edit-bill-error-wrap" class="edit-bill-error-wrap hidden">
+          <div id="edit-bill-error" class="alert alert-error" role="alert"></div>
+          <button type="button" id="edit-bill-cancel-instead-btn" class="btn btn-danger btn-sm hidden">Cancel Bill Instead</button>
+        </div>
+
+        <div class="modal-actions edit-bill-footer">
+          <button type="button" id="edit-bill-discard-btn" class="btn btn-ghost">Cancel</button>
+          <div class="edit-bill-footer-right">
+            <button type="button" id="edit-bill-save-print-btn" class="btn btn-secondary">Save &amp; Reprint Receipt</button>
+            <button type="submit" id="edit-bill-save-btn" class="btn btn-primary">Save Changes</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- KOT Printable Receipt Modal -->
+  <div id="kot-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="kot-modal-title">
+    <div class="modal-card receipt-modal-card">
+      <div class="modal-header no-print">
+        <h3 id="kot-modal-title">Kitchen Order Ticket (KOT)</h3>
+        <button type="button" class="icon-close" data-close-modal="kot-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="kot-content" class="receipt-paper kot-paper"></div>
+        <div class="modal-actions no-print">
+          <button type="button" class="btn btn-ghost" data-close-modal="kot-modal">Close</button>
+          <button type="button" id="print-kot-btn" class="btn btn-primary">Print KOT</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Restore Encrypted Backup Modal -->
+  <div id="restore-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="restore-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="restore-modal-title">Restore Encrypted Backup</h3>
+        <button type="button" class="icon-close" data-close-modal="restore-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="restore-form" class="modal-body" autocomplete="off">
+        <div class="privacy-notice">
+          <strong>Safe Verification:</strong> Your backup file is cryptographically verified using AES-256-GCM before replacing your local database. If the password is wrong or the file is damaged, your existing data stays completely untouched.
+        </div>
+        <div class="field">
+          <label for="restore-file">Encrypted Backup File (.enc)</label>
+          <input id="restore-file" type="file" accept=".enc,application/json,application/octet-stream" required>
+        </div>
+        <div class="field">
+          <label for="restore-password">Master Password for Backup</label>
+          <div class="password-wrap">
+            <input id="restore-password" type="password" autocomplete="off" placeholder="Enter master password for this backup" required>
+            <button type="button" class="icon-btn toggle-pw" data-target="restore-password" aria-label="Toggle password visibility">Show</button>
+          </div>
+        </div>
+        <div id="restore-error" class="alert alert-error hidden" role="alert"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal="restore-modal">Cancel</button>
+          <button type="submit" id="restore-submit-btn" class="btn btn-primary">Verify &amp; Restore Backup</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delete Previous Sales Data Confirmation Modal -->
+  <div id="delete-history-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="delete-history-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="delete-history-title" style="color:#b91c1c;">Delete Previous Data</h3>
+        <button type="button" class="icon-close" data-close-modal="delete-history-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="delete-history-form" class="modal-body">
+        <div class="alert alert-error">
+          <strong>Warning — Permanent Action:</strong> This will permanently erase <span id="delete-history-summary">all saved bills, KOTs, and sales history</span> and reset your sales metrics and bill counters to 0.
+        </div>
+        <p class="modal-text" style="font-size:13px;">
+          <strong>Kept safe &amp; untouched:</strong> All menu categories &amp; food items, restaurant settings, your master password, and any currently active Dine-In tables (G1–G20 &amp; A1–A8).
+        </p>
+        <label class="checkbox-row">
+          <input id="confirm-delete-history-check" type="checkbox">
+          <span>I understand this will permanently erase all saved bills, KOTs, and sales history.</span>
+        </label>
+        <div id="delete-history-error" class="alert alert-error hidden" role="alert"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal="delete-history-modal">Cancel</button>
+          <button type="submit" id="confirm-delete-history-btn" class="btn btn-danger" disabled>Permanently Delete Data</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Cancel Bill / Table Order Modal -->
+  <div id="cancel-bill-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="cancel-bill-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="cancel-bill-modal-title" style="color:#b91c1c;">Cancel Bill</h3>
+        <button type="button" class="icon-close" data-close-modal="cancel-bill-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="cancel-bill-form" class="modal-body" autocomplete="off">
+        <div id="cancel-bill-summary" class="alert alert-error"></div>
+        <div class="field">
+          <label for="cancel-bill-reason">Cancellation Reason <span class="hint">(optional, shown in Reports &amp; Summary)</span></label>
+          <input id="cancel-bill-reason" type="text" maxlength="160" placeholder="e.g., Customer changed mind, Wrong items entered">
+        </div>
+        <div id="cancel-reason-chips" class="cancel-reason-chips">
+          <button type="button" class="cancel-chip" data-reason="Wrong items entered">Wrong items</button>
+          <button type="button" class="cancel-chip" data-reason="Customer changed mind">Customer changed mind</button>
+          <button type="button" class="cancel-chip" data-reason="Duplicate bill">Duplicate bill</button>
+          <button type="button" class="cancel-chip" data-reason="Item unavailable">Item unavailable</button>
+          <button type="button" class="cancel-chip" data-reason="Payment issue">Payment issue</button>
+        </div>
+        <div id="cancel-bill-error" class="alert alert-error hidden" role="alert"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal="cancel-bill-modal">Keep Bill</button>
+          <button type="submit" id="confirm-cancel-bill-btn" class="btn btn-danger">Confirm Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add / Edit Table Section Modal -->
+  <div id="table-section-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="table-section-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="table-section-modal-title">Add New Section</h3>
+        <button type="button" class="icon-close" data-close-modal="table-section-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="table-section-form" class="modal-body" autocomplete="off">
+        <input type="hidden" id="section-edit-id">
+        <div class="field">
+          <label for="section-name">Section Name</label>
+          <input id="section-name" type="text" maxlength="60" placeholder="e.g., Section 3 — Rooms or Garden / AC" required>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="section-prefix">Table Prefix <span class="hint">(1–4 letters)</span></label>
+            <input id="section-prefix" type="text" maxlength="4" placeholder="e.g., B or T" style="text-transform:uppercase;" required>
+          </div>
+          <div id="section-table-count-field" class="field">
+            <label for="section-table-count">Number of Tables</label>
+            <input id="section-table-count" type="number" min="1" max="100" value="10" required>
+          </div>
+        </div>
+        <div id="section-table-ids-field" class="field hidden">
+          <label for="section-table-ids">Table / Room IDs <span class="hint">(comma-separated, in display order)</span></label>
+          <textarea id="section-table-ids" rows="2" placeholder="e.g., R-101, R-102, R-201, R-202"></textarea>
+        </div>
+        <div class="field">
+          <label for="section-menu-profile">Assigned Menu</label>
+          <select id="section-menu-profile">
+            <option value="default">G Section &amp; Parcel Menu (Standard)</option>
+            <option value="a_section">A-Section Menu</option>
+          </select>
+        </div>
+        <div id="section-preview-box" class="section-preview-box"></div>
+        <div id="table-section-error" class="alert alert-error hidden" role="alert"></div>
+        <div class="modal-actions" style="justify-content: space-between;">
+          <button type="button" id="modal-delete-section-btn" class="btn btn-danger-outline hidden">Delete Section</button>
+          <div style="display:flex; gap:10px; margin-left:auto;">
+            <button type="button" class="btn btn-ghost" data-close-modal="table-section-modal">Cancel</button>
+            <button type="submit" id="save-section-btn" class="btn btn-primary">Create Section</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add / Rename Menu Card Modal -->
+  <div id="menu-card-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="menu-card-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="menu-card-modal-title">Add New Menu Card</h3>
+        <button type="button" class="icon-close" data-close-modal="menu-card-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="menu-card-form" class="modal-body" autocomplete="off">
+        <input type="hidden" id="menu-card-edit-id">
+        <div class="field">
+          <label for="menu-card-name">Menu Card Name</label>
+          <input id="menu-card-name" type="text" maxlength="50" placeholder="e.g., AC Hall Menu, Garden Menu, Party Menu" required>
+        </div>
+        <div id="menu-card-copy-field" class="field">
+          <label for="menu-card-copy-from">Copy Items From <span class="hint">(optional)</span></label>
+          <select id="menu-card-copy-from">
+            <option value="">Start Empty</option>
+          </select>
+          <small class="field-note">Duplicate categories &amp; items from an existing menu so you can adjust prices without affecting the original menu.</small>
+        </div>
+        <div id="menu-card-error" class="alert alert-error hidden" role="alert"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal="menu-card-modal">Cancel</button>
+          <button type="submit" id="save-menu-card-btn" class="btn btn-primary">Create Menu Card</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Change / Shift Table Modal -->
+  <div id="change-table-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="change-table-modal-title">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header">
+        <h3 id="change-table-modal-title">Change Table</h3>
+        <button type="button" class="icon-close" data-close-modal="change-table-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="change-table-summary" class="shift-source-summary"></div>
+        <div id="change-table-unsaved-note" class="alert alert-warning hidden"></div>
+        <div id="change-table-price-notice" class="shift-price-notice hidden"></div>
+        <div id="change-table-sections-list" class="shift-sections-list"></div>
+        <div id="change-table-error" class="alert alert-error hidden" role="alert"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal="change-table-modal">Cancel</button>
+          <button type="button" id="confirm-change-table-btn" class="btn btn-primary" disabled>Move Order</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Devices & Laptop Manager Modal -->
+  <div id="devices-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="devices-modal-title">
+    <div class="modal-card modal-card-devices">
+      <div class="modal-header">
+        <div class="devices-modal-title-wrap">
+          <h3 id="devices-modal-title">Devices &amp; Laptop Manager</h3>
+          <span id="devices-role-pill" class="device-role-pill">Checking...</span>
+        </div>
+        <div class="devices-modal-head-actions">
+          <button type="button" id="refresh-devices-btn" class="btn btn-ghost btn-sm" title="Refresh connected devices">
+            Refresh
+          </button>
+          <button type="button" class="icon-close" data-close-modal="devices-modal" aria-label="Close">&times;</button>
+        </div>
+      </div>
+
+      <div class="devices-tabs-bar" role="tablist" aria-label="Device manager sections">
+        <button type="button" class="devices-tab-btn active" data-devices-tab="devices" role="tab" aria-selected="true">
+          Connected Devices
+          <span id="devices-tab-count" class="count-badge devices-tab-badge">0</span>
+        </button>
+        <button type="button" class="devices-tab-btn" data-devices-tab="manage" role="tab" aria-selected="false">
+          Manage App (Laptop)
+        </button>
+      </div>
+
+      <div class="modal-body devices-modal-body">
+        <div id="devices-modal-error" class="alert alert-error hidden" role="alert"></div>
+
+        <!-- TAB 1: CONNECTED DEVICES -->
+        <div id="devices-tab-devices" class="devices-tab-pane">
+          <div id="devices-remote-notice" class="devices-info-banner hidden">
+            <strong>Viewing from a Wi-Fi device:</strong> Disconnecting devices, blocking IPs, pausing Wi-Fi access, and stopping the POS server can only be controlled from the <strong>Host Laptop</strong> (<code id="devices-remote-laptop-url">http://127.0.0.1:3000</code>).
+          </div>
+
+          <div class="devices-summary-grid">
+            <div class="devices-stat-card">
+              <span class="devices-stat-label">Connected Sessions</span>
+              <strong id="dev-stat-connected" class="devices-stat-value">0</strong>
+            </div>
+            <div class="devices-stat-card">
+              <span class="devices-stat-label">Online Right Now</span>
+              <strong id="dev-stat-online" class="devices-stat-value stat-green">0</strong>
+            </div>
+            <div class="devices-stat-card">
+              <span class="devices-stat-label">Phones &amp; Tablets</span>
+              <strong id="dev-stat-remote" class="devices-stat-value">0</strong>
+            </div>
+            <div class="devices-stat-card">
+              <span class="devices-stat-label">Wi-Fi Access</span>
+              <strong id="dev-stat-wifi-mode" class="devices-stat-value">Open</strong>
+            </div>
+          </div>
+
+          <div class="setting-toggle-card devices-lan-toggle-card">
+            <label class="switch-row" for="toggle-allow-lan-devices">
+              <div class="switch-text">
+                <strong>Allow Wi-Fi Devices (Phones &amp; Tablets)</strong>
+                <small class="field-note">Turn OFF to enable <strong>Laptop-Only Mode</strong> &mdash; immediately disconnects and pauses all phones/tablets until turned back ON.</small>
+              </div>
+              <span class="toggle-switch">
+                <input id="toggle-allow-lan-devices" type="checkbox" checked>
+                <span class="toggle-slider"></span>
+              </span>
+            </label>
+          </div>
+
+          <div class="devices-section-head">
+            <h4>Active Connected Devices</h4>
+            <button type="button" id="disconnect-all-others-btn" class="btn btn-danger-outline btn-sm hidden">
+              Disconnect All Other Devices
+            </button>
+          </div>
+          <div id="devices-list" class="devices-list"></div>
+
+          <div id="devices-blocked-section" class="devices-sub-section hidden">
+            <div class="devices-section-head">
+              <h4>Blocked Devices</h4>
+            </div>
+            <div id="devices-blocked-list" class="devices-list"></div>
+          </div>
+
+          <div id="devices-visitors-section" class="devices-sub-section hidden">
+            <div class="devices-section-head">
+              <h4>Recently Seen on Wi-Fi (Not Unlocked)</h4>
+            </div>
+            <div id="devices-visitors-list" class="devices-list"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: MANAGE APP (LAPTOP) -->
+        <div id="devices-tab-manage" class="devices-tab-pane hidden">
+          <div class="laptop-connect-card">
+            <div class="laptop-connect-head">
+              <div>
+                <h4>Connect Phones, Tablets &amp; Laptop</h4>
+                <p class="field-note">Ensure devices are on the same local Wi-Fi network as this laptop, then open the Wi-Fi URL below.</p>
+              </div>
+            </div>
+            <div class="url-copy-rows">
+              <div class="url-copy-row">
+                <div class="url-copy-meta">
+                  <span class="url-copy-label">Host Laptop URL (This PC)</span>
+                  <code id="host-laptop-url-code" class="url-copy-code">http://127.0.0.1:3000</code>
+                </div>
+                <button type="button" id="copy-laptop-url-btn" class="btn btn-secondary btn-sm">Copy</button>
+              </div>
+              <div id="host-wifi-urls-wrap" class="url-copy-rows"></div>
+            </div>
+          </div>
+
+          <div class="devices-section-head" style="margin-top:16px;">
+            <h4>Laptop Server &amp; App Status</h4>
+          </div>
+          <div class="host-info-grid">
+            <div class="host-info-item">
+              <span>Laptop Hostname</span>
+              <strong id="host-info-hostname">&mdash;</strong>
+            </div>
+            <div class="host-info-item">
+              <span>Listening Port</span>
+              <strong id="host-info-listen">&mdash;</strong>
+            </div>
+            <div class="host-info-item">
+              <span>Server Uptime</span>
+              <strong id="host-info-uptime">&mdash;</strong>
+            </div>
+            <div class="host-info-item">
+              <span>Encrypted Vault</span>
+              <strong id="host-info-vault">&mdash;</strong>
+            </div>
+            <div class="host-info-item">
+              <span>Active Floor</span>
+              <strong id="host-info-floor">&mdash;</strong>
+            </div>
+            <div class="host-info-item">
+              <span>Today&apos;s Saved Bills</span>
+              <strong id="host-info-bills">&mdash;</strong>
+            </div>
+          </div>
+
+          <div class="devices-section-head" style="margin-top:16px;">
+            <h4>Manage App Controls</h4>
+          </div>
+          <div class="laptop-actions-grid">
+            <button type="button" id="manage-open-settings-btn" class="laptop-action-card">
+              <strong>Restaurant Settings</strong>
+              <span>Update name, address, GSTIN, tax &amp; bill reset</span>
+            </button>
+            <button type="button" id="manage-backup-data-btn" class="laptop-action-card">
+              <strong>Backup Data (.zip)</strong>
+              <span>Owner-protected complete JSON &amp; vault backup</span>
+            </button>
+            <button type="button" id="manage-download-backup-btn" class="laptop-action-card">
+              <strong>Download Encrypted Backup</strong>
+              <span>Save AES-256 encrypted .enc vault file</span>
+            </button>
+            <button type="button" id="manage-sync-state-btn" class="laptop-action-card">
+              <strong>Refresh &amp; Sync Data</strong>
+              <span>Reload latest tables, parcels &amp; bills</span>
+            </button>
+            <button type="button" id="manage-disconnect-remotes-btn" class="laptop-action-card laptop-action-warn">
+              <strong>Disconnect All Remote Devices</strong>
+              <span>Sign out all phones/tablets; keep laptop unlocked</span>
+            </button>
+            <button type="button" id="manage-lock-all-btn" class="laptop-action-card laptop-action-warn">
+              <strong>Lock App on All Devices</strong>
+              <span>Immediately lock laptop &amp; all connected devices</span>
+            </button>
+          </div>
+
+          <div id="host-shutdown-card" class="host-shutdown-card">
+            <div class="host-shutdown-info">
+              <strong>Stop POS Server on Laptop</strong>
+              <p class="field-note">Safely locks &amp; wipes the in-memory encryption key and closes the background server running on this laptop. Re-open anytime with <code>Start-POS.bat</code>.</p>
+            </div>
+            <div class="host-shutdown-actions">
+              <button type="button" id="host-shutdown-init-btn" class="btn btn-danger-outline btn-sm">Stop Server</button>
+              <div id="host-shutdown-confirm-row" class="host-shutdown-confirm-row hidden">
+                <span class="host-shutdown-confirm-text">Stop server now?</span>
+                <button type="button" id="host-shutdown-cancel-btn" class="btn btn-ghost btn-sm">Cancel</button>
+                <button type="button" id="host-shutdown-confirm-btn" class="btn btn-danger btn-sm">Yes, Stop Server</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-actions" style="padding: 12px 20px; border-top: 1px solid var(--border);">
+        <span id="devices-auto-refresh-note" class="field-note" style="margin-right:auto;">Auto-refreshes every 5s while open</span>
+        <button type="button" class="btn btn-ghost" data-close-modal="devices-modal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Owner Backup Verification Modal -->
+  <div id="owner-backup-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="owner-backup-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="owner-backup-modal-title">Owner Verification &mdash; Backup Data</h3>
+        <button type="button" class="icon-close" data-close-modal="owner-backup-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="owner-backup-form" class="modal-body" autocomplete="off">
+        <div class="privacy-notice">
+          <strong>Complete POS Backup:</strong> Downloads a timestamped <code>.zip</code> file containing all saved bills, discount logs, KOT history, menu items, table sections (G, A, Kittu &amp; Parcel), and the encrypted database vault.
+        </div>
+        <div class="field">
+          <label for="owner-backup-credential">Master Password</label>
+          <div class="password-wrap">
+            <input id="owner-backup-credential" type="password" autocomplete="off" placeholder="Enter Master Password" required>
+            <button type="button" class="icon-btn toggle-pw" data-target="owner-backup-credential" aria-label="Toggle visibility">Show</button>
+          </div>
+          <small id="owner-backup-hint" class="field-note">Enter your Master Password. Staff cannot export financial records without owner verification.</small>
+        </div>
+        <div id="owner-backup-error" class="alert alert-error hidden" role="alert"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal="owner-backup-modal">Cancel</button>
+          <button type="submit" id="owner-backup-submit-btn" class="btn btn-primary">Verify &amp; Download Backup</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast container -->
+  <div id="toast-container" class="toast-container no-print" aria-live="polite"></div>
+
+  <script src="/static/app.js?v=62"></script>
+</body>
+</html>

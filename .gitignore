@@ -1,0 +1,22 @@
+# Python virtual environment & bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Encrypted POS vault, runtime browser profile & daily backups
+data/
+backups/
+*.enc
+
+# Older nested local backup copies
+my-pos-app/
+my-pos-app - Copy/
+
+# OS & temporary files
+*.log
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db

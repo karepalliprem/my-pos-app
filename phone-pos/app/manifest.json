@@ -1,0 +1,26 @@
+{
+  "name": "Happi POS — Standalone Phone",
+  "short_name": "Happi POS",
+  "description": "100% offline standalone phone restaurant POS for Waiter Ordering, Parcels, Quick Billing, KOTs, and Thermal Printing.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#ea580c",
+  "categories": ["business", "food", "productivity"],
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
